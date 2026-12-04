@@ -19,10 +19,32 @@ try {
   const importTest=/from ['"]@playwright\/test['"]/g;
   const direct='${pathToFileURL(process.cwd())}/index.html';
   if([...src.matchAll(importTest)].length!==1||!src.includes(direct))throw Error('Unexpected browser fixture: '+n);
-  fs.writeFileSync(path.join(cases,n),src
+  let prepared=src
    .replace(/^import .* from ['"]node:url['"];\s*$/m,'')
    .replace(importTest,"from '../.github/coverage/browser-fixture.mjs'")
-   .replaceAll(direct,'/app.html'),{flag:'wx'});
+   .replaceAll(direct,'/app.html');
+  if(n==='mvp3-fling.spec.ts'){
+   const before="  await page.goto(";
+   const invoke="  const snapshot = await page.evaluate(() => window.portalCloneTest!.completeFlingSmoke());";
+   if(!prepared.includes(before)||!prepared.includes(invoke))throw Error('Unexpected fling fixture');
+   prepared=prepared.replace(before,`  // Keep the real UI live until the scripted fling takes over physics stepping.
+  await page.addInitScript(() => {
+    const liveFrame = requestAnimationFrame.bind(window);
+    const state = window as Window & { holdFlingFrames?: () => Promise<void> };
+    let held = false;
+    window.requestAnimationFrame = (callback) =>
+      liveFrame((now) => { if (!held) callback(now); });
+    state.holdFlingFrames = () => new Promise((done) => {
+      held = true;
+      liveFrame(() => done());
+    });
+  });
+`+before).replace(invoke,`  await page.evaluate(() =>
+    (window as Window & { holdFlingFrames: () => Promise<void> }).holdFlingFrames(),
+  );
+`+invoke);
+  }
+  fs.writeFileSync(path.join(cases,n),prepared,{flag:'wx'});
  }
  fs.copyFileSync(path.resolve('.github/coverage/controls.browser-case.ts'),path.join(cases,'fallback-controls.spec.ts'));
  const r=spawnSync(process.execPath,[path.resolve('node_modules/@playwright/test/cli.js'),'test','--config=.github/coverage/playwright.config.mjs'],{cwd:root,env:{...process.env,SUDOKU_COVERAGE_RAW:raw,SUDOKU_COVERAGE_CASES:cases,SUDOKU_COVERAGE_OUTPUT:path.join(tmp,'output')},stdio:'inherit'});
