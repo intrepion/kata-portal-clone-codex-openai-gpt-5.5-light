@@ -24,6 +24,7 @@ try {
    .replace(importTest,"from '../.github/coverage/browser-fixture.mjs'")
    .replaceAll(direct,'/app.html'),{flag:'wx'});
  }
+ fs.copyFileSync(path.resolve('.github/coverage/controls.browser-case.ts'),path.join(cases,'fallback-controls.spec.ts'));
  const r=spawnSync(process.execPath,[path.resolve('node_modules/@playwright/test/cli.js'),'test','--config=.github/coverage/playwright.config.mjs'],{cwd:root,env:{...process.env,SUDOKU_COVERAGE_RAW:raw,SUDOKU_COVERAGE_CASES:cases,SUDOKU_COVERAGE_OUTPUT:path.join(tmp,'output')},stdio:'inherit'});
  if(r.error)throw r.error;
  if(r.status!==0)throw Error('Browser tests failed: '+(r.status??r.signal));
