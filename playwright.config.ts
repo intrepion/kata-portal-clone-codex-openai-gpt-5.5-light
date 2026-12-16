@@ -6,6 +6,7 @@ export default defineConfig({
   workers: 1,
   use: {
     trace: 'on-first-retry',
+    launchOptions: { chromiumSandbox: process.env.COVERAGE_LOCAL_SANDBOX === '1' },
     ...devices['Desktop Chrome'],
   },
 });
